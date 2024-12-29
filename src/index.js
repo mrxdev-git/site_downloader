@@ -1,4 +1,4 @@
-import fs from 'fs/promises';
+import fs from 'fs';
 import path from 'path';
 import axios from 'axios';
 import { Downloader } from './services/Downloader.js';
@@ -13,17 +13,18 @@ export async function download(config) {
   
   const downloader = new Downloader(config);
   const crawler = new Crawler(downloader);
-  
+  const authService = new AuthService();
+
   try {
     let html;
     if (config.auth) {
-      const authService = new AuthService(config);
-      html = await authService.authenticate();
+      await authService.authenticate(config.auth);
     } else {
       const response = await axios.get(config.site_url);
       html = response.data;
     }
 
+    mkdirp.sync(config.output || 'downloaded_site');
     const processedHtml = await crawler.processHtml(
       html,
       config.site_url,
@@ -31,7 +32,7 @@ export async function download(config) {
     );
 
     const outputPath = path.join(config.output || 'downloaded_site', 'index.html');
-    await fs.writeFile(outputPath, processedHtml);
+    fs.writeFileSync(outputPath, processedHtml);
     
     logger.info('Download completed successfully');
     return outputPath;
@@ -47,7 +48,7 @@ export async function downloadCssFile({ cssUrl, outputPath, baseUrl }) {
 
   try {
     // Create output directory
-    await mkdirp(outputPath);
+    mkdirp.sync(outputPath);
 
     // Download the CSS file
     const response = await axios.get(cssUrl);
@@ -56,7 +57,7 @@ export async function downloadCssFile({ cssUrl, outputPath, baseUrl }) {
     const localCssPath = path.join(outputPath, cssFileName);
 
     // Write the initial CSS file
-    await fs.writeFile(localCssPath, cssContent);
+    fs.writeFileSync(localCssPath, cssContent);
 
     // Process the CSS file to download its resources
     await assetProcessor.processCss({

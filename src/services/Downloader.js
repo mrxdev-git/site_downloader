@@ -5,10 +5,14 @@ import { mkdirp } from 'mkdirp';
 import { logger } from '../utils/logger.js';
 
 export class Downloader {
-  constructor(config) {
-    this.config = config;
-    this.baseUrl = config.site_url;
-    this.outputDir = config.output || 'downloaded_site';
+  constructor(config = {}) {
+    this.config = {
+      site_url: '',
+      output: 'downloaded_site',
+      ...config
+    };
+    this.baseUrl = this.config.site_url;
+    this.outputDir = this.config.output;
   }
 
   async downloadFile(url, localPath) {
@@ -23,9 +27,14 @@ export class Downloader {
         validateStatus: (status) => status >= 200 && status < 300 || status === 404
       });
 
+      if (response.status === 404) {
+        logger.warn(`File not found: ${url}`);
+        return;
+      }
+
       await mkdirp(path.dirname(localPath));
       await fs.promises.writeFile(localPath, response.data);
-      logger.debug(`Downloaded: ${url} -> ${localPath}`);
+      logger.info(`Downloaded: ${url} -> ${localPath}`);
     } catch (error) {
       logger.error(`Failed to download ${url}:`, error.message);
       throw error;
